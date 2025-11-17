@@ -1,0 +1,855 @@
+# MUnit Testing Standards
+
+Comprehensive testing standards for MuleSoft MUnit test suites based on [MuleSoft MUnit documentation](https://docs.mulesoft.com/munit/latest/) and industry best practices.
+
+## Table of Contents
+
+1. [Test Suite Organization](#test-suite-organization)
+2. [Test Structure Standards](#test-structure-standards)
+3. [Naming Conventions](#naming-conventions)
+4. [Test Coverage Requirements](#test-coverage-requirements)
+5. [Testing Strategies](#testing-strategies)
+6. [Mock and Spy Usage](#mock-and-spy-usage)
+7. [Assertions and Validations](#assertions-and-validations)
+8. [Before/After Scopes](#before-after-scopes)
+9. [Error Testing](#error-testing)
+10. [Test Data Management](#test-data-management)
+11. [Performance and Timeouts](#performance-and-timeouts)
+12. [Best Practices](#best-practices)
+
+---
+
+## Test Suite Organization
+
+### File Location and Structure
+
+```
+src/
+├── main/
+│   └── mule/
+│       └── [application flows]
+└── test/
+    ├── munit/
+    │   ├── [flow-name]-test-suite.xml
+    │   ├── Mock [Entity] Data.xml
+    │   └── [feature]-test-suite.xml
+    └── resources/
+        ├── examples/
+        │   └── [test-data].json
+        ├── sample_data/
+        │   └── [mock-data].json
+        └── log4j2-test.xml
+```
+
+### Test Suite Naming
+
+**Standard:** `[flow-or-feature-name]-test-suite.xml`
+
+**Examples:**
+- ✅ `process-magento-product-test-suite.xml`
+- ✅ `load-reference-data-test-suite.xml`
+- ✅ `end-to-end-integration-test-suite.xml`
+- ❌ `test1.xml`
+- ❌ `MyTest.xml`
+
+### Mock Data Files
+
+**Standard:** `Mock [Entity] [Context].xml`
+
+**Examples:**
+- ✅ `Mock Load Reference Data.xml`
+- ✅ `Mock Load Reference Data No AP21.xml`
+- ✅ `Mock Product API Responses.xml`
+
+---
+
+## Test Structure Standards
+
+### MUnit Test Suite Template
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xmlns:munit="http://www.mulesoft.org/schema/mule/munit"
+      xmlns:munit-tools="http://www.mulesoft.org/schema/mule/munit-tools"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/munit http://www.mulesoft.org/schema/mule/munit/current/mule-munit.xsd
+        http://www.mulesoft.org/schema/mule/munit-tools http://www.mulesoft.org/schema/mule/munit-tools/current/mule-munit-tools.xsd">
+
+    <munit:config name="[descriptive-suite-name]" minMuleVersion="4.1.4"/>
+
+    <!-- Before Suite Setup -->
+    <munit:before-suite name="before-suite-setup">
+        <!-- Suite-level setup -->
+    </munit:before-suite>
+
+    <!-- Before Test Setup -->
+    <munit:before-test name="before-test-setup">
+        <!-- Test-level setup -->
+    </munit:before-test>
+
+    <!-- Test Cases -->
+    <munit:test name="test-scenario-description"
+                description="Detailed description of what is being tested"
+                tags="unit,integration">
+        <munit:behavior>
+            <!-- Set up preconditions -->
+        </munit:behavior>
+        
+        <munit:execution>
+            <!-- Execute the flow/logic under test -->
+        </munit:execution>
+        
+        <munit:validation>
+            <!-- Validate results -->
+        </munit:validation>
+    </munit:test>
+
+    <!-- After Test Cleanup -->
+    <munit:after-test name="after-test-cleanup">
+        <!-- Test-level cleanup -->
+    </munit:after-test>
+
+    <!-- After Suite Cleanup -->
+    <munit:after-suite name="after-suite-cleanup">
+        <!-- Suite-level cleanup -->
+    </munit:after-suite>
+
+</mule>
+```
+
+### Three-Section Test Structure
+
+**ALWAYS use the three-section structure:**
+
+1. **Behavior Section** - Set preconditions
+2. **Execution Section** - Execute the logic
+3. **Validation Section** - Assert results
+
+```xml
+<munit:test name="test-product-transformation">
+    <munit:behavior>
+        <!-- 1. Set up test data and mocks -->
+        <set-variable variableName="productId" value="12345"/>
+        <munit-tools:mock-when processor="http:request">
+            <munit-tools:then-return>
+                <munit-tools:payload value="#[readUrl('classpath://examples/product-data.json')]"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+    </munit:behavior>
+
+    <munit:execution>
+        <!-- 2. Execute the flow -->
+        <flow-ref name="transform-product-flow"/>
+    </munit:execution>
+
+    <munit:validation>
+        <!-- 3. Validate the results -->
+        <munit-tools:assert-that expression="#[payload.productId]" 
+                                  is="#[MunitTools::equalTo('12345')]"/>
+    </munit:validation>
+</munit:test>
+```
+
+---
+
+## Naming Conventions
+
+### Test Case Names
+
+**Format:** `test-[action]-[entity]-[scenario]`
+
+**Rules:**
+- Use kebab-case (lowercase with hyphens)
+- Be descriptive and specific
+- Include the scenario being tested
+- Maximum 80 characters
+
+**Examples:**
+
+✅ **Good:**
+```xml
+<munit:test name="test-create-product-with-valid-data">
+<munit:test name="test-transform-product-when-category-missing">
+<munit:test name="test-disable-products-with-empty-response">
+<munit:test name="test-load-reference-data-without-ap21">
+```
+
+❌ **Bad:**
+```xml
+<munit:test name="test1">
+<munit:test name="testProduct">
+<munit:test name="IT_WORKS">
+<munit:test name="thisTestChecksIfTheProductTransformationWorksCorrectlyWithAllFields">
+```
+
+### Test Descriptions
+
+**REQUIRED:** Every test must have a meaningful description.
+
+**Format:**
+```
+"Test [what] [when/with] [expected outcome]"
+```
+
+**Examples:**
+
+```xml
+<munit:test name="test-transform-product-with-sizes"
+            description="Test product transformation when AP21 response includes size data and validates size attributes are correctly mapped">
+
+<munit:test name="test-create-configurable-missing-simples"
+            description="Test that missing simple products are created when configurables exist in Magento but simples are missing">
+
+<munit:test name="test-disable-products-validation-error"
+            description="Test that error handler is triggered when product disable operation receives invalid product IDs">
+```
+
+---
+
+## Test Coverage Requirements
+
+### Minimum Coverage Standards
+
+- **Flow Coverage:** 80% minimum
+- **Line Coverage:** 75% minimum
+- **Critical Paths:** 100% coverage required
+
+### What to Test
+
+#### ✅ Must Test
+
+1. **Happy Path Scenarios**
+   - Normal flow execution with valid data
+   - Expected transformations and mappings
+   - Successful API calls
+
+2. **Error Scenarios**
+   - Invalid input data
+   - API failures and timeouts
+   - Business logic validation failures
+   - Exception handling paths
+
+3. **Edge Cases**
+   - Empty collections
+   - Null values
+   - Boundary values
+   - Missing optional fields
+
+4. **Integration Points**
+   - External API calls (mocked)
+   - Database operations (mocked)
+   - Message queue interactions
+   - File operations
+
+#### ❌ Don't Test
+
+1. Framework functionality (Mule runtime)
+2. Third-party connector internals
+3. Simple pass-through flows with no logic
+4. Generated code without business logic
+
+### Coverage by Flow Type
+
+| Flow Type | Required Tests |
+|-----------|---------------|
+| Business Logic Flow | Unit + Integration tests |
+| Transformation Flow | Unit tests with multiple scenarios |
+| API Endpoint | Integration tests |
+| Error Handler | Error scenario tests |
+| Sub-flow (reusable) | Unit tests for all paths |
+| Scheduler | Mock-based integration tests |
+
+---
+
+## Testing Strategies
+
+### Unit Testing Strategy
+
+**Purpose:** Test individual flows and sub-flows in isolation.
+
+**Approach:**
+- Mock all external dependencies
+- Test one flow at a time
+- Focus on business logic
+- Fast execution (< 1 second per test)
+
+```xml
+<munit:test name="unit-test-transform-product" tags="unit">
+    <munit:behavior>
+        <!-- Mock all external calls -->
+        <munit-tools:mock-when processor="http:request" doc:name="Mock AP21 API">
+            <munit-tools:then-return>
+                <munit-tools:payload value="#[readUrl('classpath://examples/ap21-response.json')]"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+    </munit:behavior>
+    
+    <munit:execution>
+        <flow-ref name="transform-product-subflow"/>
+    </munit:execution>
+    
+    <munit:validation>
+        <munit-tools:assert-that expression="#[payload.sku]" 
+                                  is="#[MunitTools::notNullValue()]"/>
+    </munit:validation>
+</munit:test>
+```
+
+### Integration Testing Strategy
+
+**Purpose:** Test multiple flows working together with real connectors.
+
+**Approach:**
+- Use real connectors where possible
+- Mock only external systems
+- Test complete scenarios
+- Slower execution acceptable (< 30 seconds)
+
+```xml
+<munit:test name="integration-test-end-to-end-product-sync" tags="integration">
+    <munit:behavior>
+        <!-- Mock only external APIs -->
+        <munit-tools:mock-when processor="http:request">
+            <munit-tools:with-attributes>
+                <munit-tools:with-attribute attributeName="config-ref" whereValue="AP21_Config"/>
+            </munit-tools:with-attributes>
+            <munit-tools:then-return>
+                <munit-tools:payload value="#[readUrl('classpath://examples/ap21-products.json')]"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+    </munit:behavior>
+    
+    <munit:execution>
+        <flow-ref name="main-product-process-flow"/>
+    </munit:execution>
+    
+    <munit:validation>
+        <munit-tools:verify-call processor="vm:publish" times="10"/>
+    </munit:validation>
+</munit:test>
+```
+
+### End-to-End Testing Strategy
+
+**Purpose:** Test complete business scenarios across multiple flows.
+
+**Approach:**
+- Simulate real user scenarios
+- Use realistic test data
+- Validate complete workflow
+- Document in separate README files
+
+**Example:** See `full-extract-end-to-end-test-suite.xml`
+
+---
+
+## Mock and Spy Usage
+
+### When to Mock
+
+**Mock when:**
+- Testing external API calls
+- Testing database operations
+- Testing file operations
+- Testing time-dependent logic
+- Isolating unit tests
+
+### Mock-When Structure
+
+```xml
+<munit-tools:mock-when processor="[processor-name]">
+    <munit-tools:with-attributes>
+        <munit-tools:with-attribute attributeName="[attribute]" whereValue="[value]"/>
+    </munit-tools:with-attributes>
+    <munit-tools:then-return>
+        <munit-tools:payload value="#[readUrl('classpath://examples/response.json')]" 
+                              mediaType="application/json"/>
+        <munit-tools:variables>
+            <munit-tools:variable key="httpStatus" value="200"/>
+        </munit-tools:variables>
+    </munit-tools:then-return>
+</munit-tools:mock-when>
+```
+
+### Spy Usage
+
+**Use spies to:**
+- Verify processor execution
+- Check execution count
+- Validate without mocking behavior
+
+```xml
+<munit:behavior>
+    <munit-tools:spy processor="flow-ref">
+        <munit-tools:with-attributes>
+            <munit-tools:with-attribute attributeName="name" whereValue="sub-flow-name"/>
+        </munit-tools:with-attributes>
+    </munit-tools:spy>
+</munit:behavior>
+
+<munit:validation>
+    <munit-tools:verify-call processor="flow-ref" times="1">
+        <munit-tools:with-attributes>
+            <munit-tools:with-attribute attributeName="name" whereValue="sub-flow-name"/>
+        </munit-tools:with-attributes>
+    </munit-tools:verify-call>
+</munit:validation>
+```
+
+### Mock Error Responses
+
+```xml
+<munit-tools:mock-when processor="http:request">
+    <munit-tools:then-return>
+        <munit-tools:error typeId="HTTP:TIMEOUT"/>
+    </munit-tools:then-return>
+</munit-tools:mock-when>
+```
+
+---
+
+## Assertions and Validations
+
+### Essential Assertions
+
+#### Assert That (Most Common)
+
+```xml
+<!-- Equality -->
+<munit-tools:assert-that expression="#[payload.id]" 
+                          is="#[MunitTools::equalTo('12345')]"/>
+
+<!-- Not Null -->
+<munit-tools:assert-that expression="#[payload]" 
+                          is="#[MunitTools::notNullValue()]"/>
+
+<!-- Contains String -->
+<munit-tools:assert-that expression="#[payload.name]" 
+                          is="#[MunitTools::containsString('Product')]"/>
+
+<!-- Size/Count -->
+<munit-tools:assert-that expression="#[sizeOf(payload)]" 
+                          is="#[MunitTools::greaterThan(0)]"/>
+
+<!-- Type Check -->
+<munit-tools:assert-that expression="#[payload]" 
+                          is="#[MunitTools::instanceOf(java.util.List)]"/>
+```
+
+#### Assert Equals (JSON Objects)
+
+```xml
+<munit-tools:assert-equals 
+    actual="#[payload]" 
+    expected="#[readUrl('classpath://examples/expected-output.json')]"
+    message="Product transformation output doesn't match expected"/>
+```
+
+#### Assert True/False (Boolean Conditions)
+
+```xml
+<munit-tools:assert-true 
+    expression="#[payload.isActive == true]"
+    message="Product should be active"/>
+
+<munit-tools:assert-false 
+    expression="#[isEmpty(payload.items)]"
+    message="Items array should not be empty"/>
+```
+
+### Validation Best Practices
+
+1. **Always include descriptive messages**
+   ```xml
+   <munit-tools:assert-that 
+       expression="#[payload.sku]" 
+       is="#[MunitTools::notNullValue()]"
+       message="SKU must be present in transformed product"/>
+   ```
+
+2. **Validate critical fields explicitly**
+   ```xml
+   <munit:validation>
+       <munit-tools:assert-that expression="#[payload.sku]" is="#[MunitTools::notNullValue()]"/>
+       <munit-tools:assert-that expression="#[payload.name]" is="#[MunitTools::notNullValue()]"/>
+       <munit-tools:assert-that expression="#[payload.price]" is="#[MunitTools::greaterThan(0)]"/>
+   </munit:validation>
+   ```
+
+3. **Validate collections properly**
+   ```xml
+   <munit-tools:assert-that 
+       expression="#[sizeOf(payload.items)]" 
+       is="#[MunitTools::equalTo(5)]"
+       message="Should have exactly 5 items"/>
+   ```
+
+---
+
+## Before/After Scopes
+
+### Before/After Suite
+
+**Use for:**
+- Database setup/teardown
+- Environment configuration
+- Global test data preparation
+
+```xml
+<munit:before-suite name="before-suite-setup" 
+                     description="Initialize test environment">
+    <set-variable variableName="testEnv" value="test"/>
+    <logger level="INFO" message="Starting test suite execution"/>
+</munit:before-suite>
+
+<munit:after-suite name="after-suite-cleanup" 
+                    description="Clean up test environment">
+    <logger level="INFO" message="Test suite execution completed"/>
+</munit:after-suite>
+```
+
+### Before/After Test
+
+**Use for:**
+- Test-specific setup
+- Resetting variables
+- Clearing caches
+
+```xml
+<munit:before-test name="before-test-setup" 
+                    description="Set up test-specific data">
+    <set-variable variableName="testId" value="#[uuid()]"/>
+    <set-variable variableName="timestamp" value="#[now()]"/>
+</munit:before-test>
+
+<munit:after-test name="after-test-cleanup" 
+                   description="Clean up test data">
+    <remove-variable variableName="testId"/>
+    <remove-variable variableName="timestamp"/>
+</munit:after-test>
+```
+
+### Scope Execution Order
+
+```
+1. Before Suite (once)
+   ├── Before Test (each test)
+   │   ├── Test 1
+   │   └── After Test
+   ├── Before Test (each test)
+   │   ├── Test 2
+   │   └── After Test
+   └── After Suite (once)
+```
+
+---
+
+## Error Testing
+
+### Expected Error Type
+
+Test that flows throw correct error types:
+
+```xml
+<munit:test name="test-invalid-product-throws-validation-error"
+            expectedErrorType="VALIDATION:INVALID_PRODUCT">
+    <munit:execution>
+        <flow-ref name="validate-product-flow"/>
+    </munit:execution>
+</munit:test>
+```
+
+### Expected Exception
+
+Test for specific exception classes:
+
+```xml
+<munit:test name="test-database-connection-failure"
+            expectedException="java.sql.SQLException"
+            expectedErrorDescription="Connection timeout">
+    <munit:execution>
+        <flow-ref name="database-query-flow"/>
+    </munit:execution>
+</munit:test>
+```
+
+### Testing Error Handlers
+
+```xml
+<munit:test name="test-error-handler-logs-correctly">
+    <munit:behavior>
+        <munit-tools:mock-when processor="http:request">
+            <munit-tools:then-return>
+                <munit-tools:error typeId="HTTP:INTERNAL_SERVER_ERROR"/>
+            </munit-tools:then-return>
+        </munit-tools:mock-when>
+    </munit:behavior>
+    
+    <munit:execution>
+        <try>
+            <flow-ref name="api-call-flow"/>
+            <error-handler>
+                <on-error-continue type="HTTP:INTERNAL_SERVER_ERROR">
+                    <set-variable variableName="errorCaught" value="true"/>
+                </on-error-continue>
+            </error-handler>
+        </try>
+    </munit:execution>
+    
+    <munit:validation>
+        <munit-tools:assert-that expression="#[vars.errorCaught]" 
+                                  is="#[MunitTools::equalTo(true)]"/>
+    </munit:validation>
+</munit:test>
+```
+
+---
+
+## Test Data Management
+
+### Test Data Location
+
+```
+src/test/resources/
+├── examples/           # Expected input/output data
+│   ├── product-input.json
+│   └── product-output.json
+└── sample_data/        # Mock API responses
+    ├── ap21-response.json
+    └── magento-response.json
+```
+
+### Loading Test Data
+
+```xml
+<!-- From classpath -->
+<munit-tools:payload value="#[readUrl('classpath://examples/product.json')]" 
+                      mediaType="application/json"/>
+
+<!-- From variable -->
+<set-variable variableName="testData" 
+              value="#[readUrl('classpath://examples/data.json')]"/>
+
+<!-- Inline -->
+<munit-tools:payload value='#[{
+    "productId": "12345",
+    "name": "Test Product"
+}]' mediaType="application/json"/>
+```
+
+### Test Data Best Practices
+
+1. **Use realistic data** - Mirror production data structures
+2. **Keep data minimal** - Only include fields relevant to the test
+3. **Version control** - Keep test data in source control
+4. **Document data** - Add comments explaining complex test scenarios
+5. **Reuse data** - Share common test data across suites
+
+---
+
+## Performance and Timeouts
+
+### Test Timeout Configuration
+
+**Default timeout:** 2 minutes (120,000 ms)
+
+**Custom timeout:**
+```xml
+<munit:test name="long-running-batch-test" timeOut="300000">
+    <!-- Test that may take up to 5 minutes -->
+</munit:test>
+```
+
+### Performance Guidelines
+
+| Test Type | Target Time | Maximum Time |
+|-----------|-------------|--------------|
+| Unit Test | < 1 second | 5 seconds |
+| Integration Test | < 10 seconds | 30 seconds |
+| End-to-End Test | < 30 seconds | 5 minutes |
+
+### Optimizing Test Performance
+
+1. **Mock expensive operations**
+   ```xml
+   <!-- Mock instead of real database calls -->
+   <munit-tools:mock-when processor="db:select"/>
+   ```
+
+2. **Use smaller datasets**
+   ```xml
+   <!-- Use 5-10 records instead of 1000 -->
+   ```
+
+3. **Parallel execution**
+   ```bash
+   mvn clean test -DparallelThreads=4
+   ```
+
+4. **Skip integration tests for quick feedback**
+   ```bash
+   mvn clean test -Dmunit.test="!*integration*"
+   ```
+
+---
+
+## Best Practices
+
+### 1. Test Independence
+
+**✅ Do:**
+- Each test should be completely independent
+- Tests should run in any order
+- Use before/after scopes for setup/cleanup
+
+**❌ Don't:**
+- Depend on other tests completing first
+- Share state between tests
+- Rely on execution order
+
+### 2. Test Documentation
+
+**Every test suite must include:**
+- Descriptive suite name in `<munit:config>`
+- Test descriptions for each test
+- Tags for categorization
+- Comments for complex scenarios
+
+```xml
+<munit:config name="Product Transformation Test Suite - Validates all product transformation scenarios"/>
+
+<munit:test name="test-transform-with-sizes"
+            description="Test product transformation when AP21 includes size data - validates size attributes mapped correctly"
+            tags="unit,transformation,sizes">
+```
+
+### 3. Tag Usage
+
+**Standard tags:**
+- `unit` - Unit tests
+- `integration` - Integration tests
+- `e2e` - End-to-end tests
+- `[feature-name]` - Feature-specific tests (e.g., `products`, `references`)
+- `slow` - Tests taking > 10 seconds
+- `smoke` - Critical path tests
+
+**Running tests by tag:**
+```bash
+mvn clean test -Dmunit.test="*unit*"
+mvn clean test -Dmunit.test="*integration*"
+```
+
+### 4. Meaningful Assertions
+
+**✅ Do:**
+```xml
+<munit-tools:assert-that 
+    expression="#[payload.status]" 
+    is="#[MunitTools::equalTo('ACTIVE')]"
+    message="Product status should be ACTIVE after successful creation"/>
+```
+
+**❌ Don't:**
+```xml
+<munit-tools:assert-true expression="#[true]"/>
+```
+
+### 5. Test Maintainability
+
+**Follow these principles:**
+
+1. **DRY (Don't Repeat Yourself)**
+   - Extract common setup into before scopes
+   - Use mock configuration files
+   - Create reusable test sub-flows
+
+2. **Clear naming**
+   - Test names explain what is being tested
+   - Variable names are descriptive
+   - Mock file names indicate purpose
+
+3. **Version compatibility**
+   ```xml
+   <munit:config name="Test Suite" minMuleVersion="4.1.4"/>
+   ```
+
+4. **Ignore when necessary**
+   ```xml
+   <munit:test name="test-external-api" ignore="true">
+       <!-- Temporarily disabled due to external API maintenance -->
+   </munit:test>
+   ```
+
+### 6. Code Coverage Monitoring
+
+**Always run coverage reports:**
+```bash
+mvn clean test -Dmunit.coverage.report
+```
+
+**Coverage report location:**
+```
+target/site/munit/coverage/
+```
+
+**Review coverage regularly:**
+- Check coverage after each feature
+- Aim for 80%+ flow coverage
+- Document reasons for uncovered code
+
+### 7. Continuous Integration
+
+**CI/CD Integration:**
+```yaml
+# Example: bitbucket-pipelines.yml
+- step:
+    name: MUnit Tests
+    script:
+      - mvn clean test
+      - mvn munit:coverage-report
+    artifacts:
+      - target/site/munit/coverage/**
+```
+
+---
+
+## Testing Checklist
+
+Before committing tests, verify:
+
+- [ ] All tests have descriptive names
+- [ ] All tests have descriptions
+- [ ] Tests use behavior/execution/validation structure
+- [ ] External dependencies are mocked
+- [ ] Assertions include meaningful messages
+- [ ] Test data is in proper location
+- [ ] Tests are tagged appropriately
+- [ ] Tests run independently
+- [ ] Suite coverage meets requirements (80%+)
+- [ ] Error scenarios are tested
+- [ ] Tests complete within timeout limits
+- [ ] No hardcoded values (use properties)
+- [ ] Documentation updated if needed
+
+---
+
+## References
+
+- [MuleSoft MUnit Documentation](https://docs.mulesoft.com/munit/latest/)
+- [MUnit Test Concept](https://docs.mulesoft.com/munit/latest/munit-test-concept)
+- [MUnit Testing Strategies](https://blogs.mulesoft.com/dev-guides/how-to-tutorials/munit-testing-strategies/)
+
+---
+
+## Version History
+
+| Version | Date | Changes |
+|---------|------|---------|
+| 1.0 | 2025-11-17 | Initial MUnit testing standards document |
+
+---
+
+*This document should be reviewed and updated quarterly or when MUnit best practices evolve.*
