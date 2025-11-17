@@ -1,0 +1,247 @@
+---
+description: Maven project architecture with BOM and Parent POM structure for consistent dependency management
+globs:
+  - "pom.xml"
+  - "**/pom.xml"
+  - "parent-pom/**"
+  - "bom-pom/**"
+  - ".mvn/**"
+  - "**/maven-wrapper.properties"
+alwaysApply: false
+---
+# MuleSoft Maven Project Architecture Standards
+
+## Architecture Overview
+
+### Two-Tier Maven Hierarchy
+Aristocrat MuleSoft projects utilize:
+
+1. **Bill of Materials (mulesoft-bom)**: Centralized dependency version management
+2. **Parent POM (aristocrat-mulesoft-parent)**: Standardized build and deployment configuration
+
+This separation provides clean distinction between **dependency version management** and **build logic**.
+
+## Bill of Materials (mulesoft-bom)
+
+### Purpose and Responsibilities
+The `mulesoft-bom` serves as the single source of truth for dependency versions:
+
+#### Key Functions
+- **Centralized Version Control**: All versions defined as properties
+- **Dependency Management**: Complete list of approved dependencies
+- **Version Inheritance**: Projects inherit versions automatically
+
+#### Benefits
+- **Guaranteed Consistency**: Eliminates version conflicts between projects
+- **Simplified Project POMs**: No version specifications needed in applications
+- **Reduced Maintenance**: Single location for dependency updates
+
+### BOM Structure Example
+```xml
+<project>
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>96afc8e1-e606-4144-8bce-64a35b5e3aa3</groupId>
+    <artifactId>mulesoft-bom</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    
+    <properties>
+        <app.runtime>4.9.3</app.runtime>
+        <mule.maven.plugin.version>4.3.1</mule.maven.plugin.version>
+        <http.connector.version>1.8.0</http.connector.version>
+    </properties>
+    
+    <dependencyManagement>
+        <dependencies>
+            <!-- All approved dependencies with versions -->
+        </dependencies>
+    </dependencyManagement>
+</project>
+```
+
+## Parent POM (aristocrat-mulesoft-parent)
+
+### Purpose and Responsibilities
+The Parent POM inherits from BOM and provides:
+
+#### Key Functions
+- **BOM Inheritance**: Inherits all managed dependency versions
+- **Build Configuration**: Standardized Maven plugin configurations
+- **CloudHub 2.0 Template**: Pre-configured deployment parameters
+- **Repository Management**: Standard artifact repositories and distribution
+
+#### Benefits
+- **Rapid Project Onboarding**: Instant deployment-ready configuration
+- **Abstracted Complexity**: Hides CloudHub 2.0 deployment details
+- **Enforced Best Practices**: Consistent build lifecycle across projects
+
+## Architectural Relationship
+
+### Inheritance Hierarchy
+```
+[Application POM] 
+    ↓ inherits from
+[aristocrat-mulesoft-parent] 
+    ↓ inherits from  
+[mulesoft-bom]
+```
+
+### Inheritance Flow
+1. Application POM declares `aristocrat-mulesoft-parent` as parent
+2. Automatically inherits build/deployment configuration from Parent POM
+3. Automatically inherits dependency versions from BOM (via Parent POM)
+
+## Application Project Structure
+
+### Minimal Application POM
+**SHOULD** keep application POMs simple and focused:
+
+```xml
+<project>
+    <modelVersion>4.0.0</modelVersion>
+    
+    <!-- Inherit from Parent POM -->
+    <parent>
+        <groupId>96afc8e1-e606-4144-8bce-64a35b5e3aa3</groupId>
+        <artifactId>aristocrat-mulesoft-parent</artifactId>
+        <version>1.0.0</version>
+        <relativePath/>
+    </parent>
+
+    <artifactId>my-sample-app</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>mule-application</packaging>
+    <name>My Sample MuleSoft Application</name>
+    
+    <!-- Override deployment properties if needed -->
+    <properties>
+        <deploy.ch2.ps.vCores>0.2</deploy.ch2.ps.vCores>
+        <deploy.ch2.ps.replicas>2</deploy.ch2.ps.replicas>
+    </properties>
+    
+    <dependencies>
+        <!-- Dependencies without versions - managed by BOM -->
+        <dependency>
+            <groupId>org.mule.connectors</groupId>
+            <artifactId>mule-http-connector</artifactId>
+            <classifier>mule-plugin</classifier>
+        </dependency>
+    </dependencies>
+</project>
+```
+
+## CloudHub 2.0 Configuration
+
+### Deployment Properties
+**MUST** define standard deployment properties in Parent POM:
+
+```xml
+<properties>
+    <!-- Runtime Configuration -->
+    <app.runtime>4.9.3</app.runtime>
+    <mule.maven.plugin.version>4.3.1</mule.maven.plugin.version>
+    
+    <!-- CloudHub 2.0 Properties -->
+    <deploy.ch2.ps.vCores>0.1</deploy.ch2.ps.vCores>
+    <deploy.ch2.ps.replicas>1</deploy.ch2.ps.replicas>
+    <deploy.ch2.ps.publicUrl>false</deploy.ch2.ps.publicUrl>
+    
+    <!-- Environment Properties -->
+    <deploy.ch2.environment>dev</deploy.ch2.environment>
+    <deploy.ch2.businessGroup>aristocrat-gaming</deploy.ch2.businessGroup>
+</properties>
+```
+
+### Mule Maven Plugin Configuration
+**MUST** configure deployment plugin in Parent POM:
+
+```xml
+<build>
+    <pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>org.mule.tools.maven</groupId>
+                <artifactId>mule-maven-plugin</artifactId>
+                <version>${mule.maven.plugin.version}</version>
+                <configuration>
+                    <cloudhub2Deployment>
+                        <uri>https://anypoint.mulesoft.com</uri>
+                        <provider>MC</provider>
+                        <environment>${deploy.ch2.environment}</environment>
+                        <target>${deploy.ch2.target}</target>
+                        <muleVersion>${app.runtime}</muleVersion>
+                        <applicationName>${project.artifactId}</applicationName>
+                        <replicas>${deploy.ch2.ps.replicas}</replicas>
+                        <vCores>${deploy.ch2.ps.vCores}</vCores>
+                    </cloudhub2Deployment>
+                </configuration>
+            </plugin>
+        </plugins>
+    </pluginManagement>
+</build>
+```
+
+## Dependency Management Best Practices
+
+### Version Property Naming
+**MUST** use consistent property naming:
+- Pattern: `{connector-name}.{type}.version`
+- Examples: `http.connector.version`, `validation.module.version`
+
+### Dependency Categories
+**SHOULD** organize dependencies by category:
+
+#### Core Mule Dependencies
+```xml
+<dependency>
+    <groupId>org.mule.runtime</groupId>
+    <artifactId>mule-core</artifactId>
+    <version>${mule.version}</version>
+</dependency>
+```
+
+#### Connectors
+```xml
+<dependency>
+    <groupId>org.mule.connectors</groupId>
+    <artifactId>mule-http-connector</artifactId>
+    <version>${http.connector.version}</version>
+    <classifier>mule-plugin</classifier>
+</dependency>
+```
+
+## Project Onboarding Process
+
+### New Project Setup
+**MUST** follow this process for new projects:
+
+1. **Create Project**: Generate new Maven project
+2. **Set Parent**: Declare `aristocrat-mulesoft-parent` as parent
+3. **Add Dependencies**: List required connectors without versions
+4. **Override Properties**: Customize deployment settings if needed
+5. **Validate**: Ensure project builds and deploys correctly
+
+## Architecture Benefits
+
+### Consistency Benefits
+- **Standardized Builds**: All projects use same build configuration
+- **Version Alignment**: No version conflicts across projects
+- **Deployment Uniformity**: Consistent CloudHub 2.0 deployments
+
+### Maintenance Benefits
+- **Centralized Updates**: Single location for dependency updates
+- **Reduced Complexity**: Simplified application POMs
+- **Faster Onboarding**: New projects instantly configured
+
+### Governance Benefits
+- **Enforced Standards**: Automatic adherence to best practices
+- **Controlled Dependencies**: Only approved versions available
+- **Audit Trail**: Clear dependency and configuration history
+
+## Anti-Patterns to Avoid
+
+- ❌ Specifying dependency versions in application POMs
+- ❌ Duplicating build configuration across projects
+- ❌ Custom deployment configurations without justification
+- ❌ Bypassing Parent POM inheritance
+- ❌ Creating multiple competing BOM structures

@@ -1,0 +1,95 @@
+---
+description: Standard MuleSoft project structure and directory layout conventions for consistent project organization based on Aristocrat Confluence standards
+globs:
+  - "src/**"
+  - "pom.xml"
+  - "**/mule-artifact.json"
+  - "src/main/mule/**"
+  - "src/main/resources/**"
+alwaysApply: false
+confluenceSource: "https://aristocrat.atlassian.net/wiki/spaces/AM/pages/2912092411/01.+Project+Structure+and+Organization"
+---
+# MuleSoft Project Structure Standards
+
+> **Source**: Based on [Aristocrat Confluence Documentation](https://aristocrat.atlassian.net/wiki/spaces/AM/pages/2912092411/01.+Project+Structure+and+Organization)
+
+A standardized project structure is crucial for consistency and maintainability. All Mule implementation projects **MUST** adhere to the structure defined in the official Aristocrat development standards.
+
+The root folder for Mule flows is `src/main/mule/`. Configuration and implementation files are organized into specific subdirectories to ensure a clean separation of concerns.
+
+## Standard Directory Layout
+
+All MuleSoft implementation projects **MUST** adhere to this structure:
+
+```
+src/
+└── main/
+    ├── mule/
+    │   ├── {application-name}-main.xml        // Main flow, APIkit router, and high-level logic
+    │   └── common/
+    │       ├── global-config.xml          // Non-secured global connector configurations
+    │       ├── global-secured-config.xml  // Secured global connector configurations
+    │       ├── common-error.xml           // Common and APIkit error handlers
+    │       └── common-config.xml          // Reusable utility sub-flows
+    │       └── schedulers-{domain-context}.xml // Schedulers
+    │   └── implementation/
+    │       └── [get|put|post|delete|patch]-{domain-context}.xml
+    │
+    └── resources/
+        ├── dwl/
+        │   └── (see 04-dataweave for naming)
+        ├── examples/
+        │   └── {EntityName}[Input|Output].json
+        └── properties/
+            └── (see 02-properties-and-config for naming)
+```
+
+## Key Principles and File Organization Rules
+
+### Main Flow
+- **MUST** place main flow in `{application-name}-main.xml` (e.g., `hr-employee-benefits-papi-main.xml`)
+- **MUST** contain the API interface, the APIkit router, and the main flows that delegate to implementation flows
+- **MUST** delegate detailed logic to implementation flows
+- **SHOULD NOT** contain complex business logic
+
+### Common Directory
+- **MUST** centralize all shared elements like global connector configurations and global error handlers in `common/`
+- **MUST** separate secured and non-secured configurations
+- **MUST** centralize error handling in `common-error.xml`
+- **MUST** place reusable utility sub-flows in `common-config.xml`
+- **CONVENTION**: The prefix is used to influence Mule's loading order, ensuring these configurations are available to all other files
+
+### Implementation Directory
+- **MUST** create separate files for each API operation within the `implementation/` directory
+- **MUST** follow HTTP method naming pattern: `[method]-{domain-context}.xml`
+- **MUST** contain the detailed business logic for each API operation
+- **SHOULD** keep files focused on single responsibility
+- **EXAMPLE**: `get-employee-by-id.xml`
+
+## Naming Conventions
+
+### File Names
+- **MUST** use kebab-case for all file names
+- **MUST** include domain context in scheduler and implementation files
+- **MUST** prefix common files to influence Mule loading order
+
+### Examples
+```
+✅ Correct:
+- hr-employee-benefits-papi-main.xml
+- get-employee-by-id.xml
+- schedulers-employee-sync.xml
+
+❌ Incorrect:
+- HREmployeeBenefitsPAPI.xml
+- getEmployeeById.xml
+- employee_sync_scheduler.xml
+```
+
+## Anti-Patterns to Avoid
+
+- ❌ Placing business logic directly in main flow
+- ❌ Mixing secured and non-secured configurations
+- ❌ Creating monolithic implementation files
+- ❌ Using non-standard directory structures
+- ❌ Inconsistent file naming conventions

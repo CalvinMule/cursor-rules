@@ -1,0 +1,211 @@
+---
+globs: *.raml,*.yaml,*.yml
+description: OWASP API Security Top 10 2019 guidelines for RAML specifications
+---
+
+# OWASP API Security Top 10 2019 Guidelines for RAML
+
+Based on the security implementation in [demo-saleforce.raml](mdc:demo-saleforce.raml), follow these OWASP security guidelines:
+
+## API1: Broken Object Level Authorization
+
+### Implementation Requirements
+- **Always** implement proper authentication schemes
+- **Always** use OAuth 2.0 with client credentials for server-to-server APIs
+- **Always** apply security schemes to all endpoints using `securedBy`
+
+```raml
+/resource:
+  get:
+    securedBy: [ oauth_2_0 ]  # Required for all endpoints
+```
+
+## API2: Broken User Authentication
+
+### Authentication Security
+```raml
+securitySchemes:
+  oauth_2_0:
+    type: OAuth 2.0
+    describedBy:
+      headers:
+        Authorization:
+          type: string
+          pattern: ^Bearer\s+[A-Za-z0-9\-\._~\+\/]+=*$  # Strict Bearer token pattern
+          example: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
+```
+
+### Security Requirements
+- **Always** validate Bearer token format with regex patterns
+- **Always** provide proper 401/403 error responses
+- **Never** expose sensitive authentication details in examples
+
+## API3: Excessive Data Exposure
+
+### Schema Protection
+```raml
+types:
+  SecureDataType:
+    type: object
+    additionalProperties: false  # CRITICAL: Prevents excessive data exposure
+    properties:
+      allowedField:
+        type: string
+        description: Only expose necessary fields
+```
+
+### Data Exposure Prevention
+- **Always** use `additionalProperties: false` in all type definitions
+- **Always** explicitly define all response properties
+- **Never** allow undefined properties in responses
+- **Always** provide minimal, necessary data only
+
+## API4: Lack of Resources & Rate Limiting
+
+### Rate Limiting Implementation
+```raml
+responses:
+  429:
+    description: Too Many Requests. Rate limit exceeded.
+    headers:
+      Content-Type:
+        pattern: ^application/json$
+      Retry-After:
+        description: Seconds to wait before retry
+        type: integer
+        example: 60
+    body:
+      application/json:
+        type: StandardError
+        example:
+          error: "rate_limit_exceeded"
+          message: "Too many requests. Please try again later."
+          timestamp: "2023-01-01T12:00:00Z"
+```
+
+### Rate Limiting Requirements
+- **Always** include 429 responses for all GET/POST/PUT/DELETE operations
+- **Always** include Retry-After header in 429 responses
+- **Always** document rate limiting policies in API description
+
+## API5: Broken Function Level Authorization
+
+### Authorization Controls
+- **Always** implement role-based access control where applicable
+- **Always** validate user permissions at the function level
+- **Always** return 403 Forbidden for insufficient permissions
+
+```raml
+responses:
+  403:
+    description: Forbidden. Insufficient permissions.
+    headers:
+      Content-Type:
+        pattern: ^application/json$
+    body:
+      application/json:
+        type: StandardError
+```
+
+## API6: Mass Assignment
+
+### Input Validation
+```raml
+types:
+  InputType:
+    type: object
+    additionalProperties: false  # Prevents mass assignment
+    properties:
+      allowedInput:
+        type: string
+        pattern: ^[a-zA-Z0-9\s]+$  # Input validation patterns
+```
+
+### Mass Assignment Prevention
+- **Always** use closed schemas with `additionalProperties: false`
+- **Always** validate input with strict patterns
+- **Never** allow arbitrary property assignment
+
+## API7: Security Misconfiguration
+
+### Security Configuration
+- **Always** enforce HTTPS: `protocols: [ HTTPS ]`
+- **Always** use secure base URIs: `https://domain.api.com/api/v1`
+- **Always** implement proper error handling without exposing internals
+
+```raml
+protocols: [ HTTPS ]  # HTTPS only
+baseUri: https://domain.api.com/api/v1  # Secure base URI
+```
+
+## API8: Injection
+
+### Input Validation Patterns
+```raml
+queryParameters:
+  searchTerm:
+    type: string
+    pattern: ^[a-zA-Z0-9\s\-_]+$  # Strict input validation
+    example: "valid search term"
+```
+
+### Injection Prevention
+- **Always** use strict regex patterns for string inputs
+- **Always** validate all query parameters and path parameters
+- **Never** allow special characters without proper validation
+
+## API9: Improper Assets Management
+
+### API Documentation
+- **Always** maintain comprehensive API documentation
+- **Always** version APIs properly: `version: v1`
+- **Always** document security requirements and endpoints
+
+```raml
+version: v1
+documentation:
+- title: API Documentation
+  content: |
+    Comprehensive documentation including security requirements,
+    authentication methods, and proper usage guidelines.
+```
+
+## API10: Insufficient Logging & Monitoring
+
+### Error Response Standards
+```raml
+types:
+  StandardError:
+    type: object
+    additionalProperties: false
+    properties:
+      error:
+        type: string
+        description: Error type for monitoring
+      message:
+        type: string
+        description: Human-readable error message
+      timestamp:
+        type: datetime
+        description: ISO 8601 timestamp for logging
+```
+
+### Logging Requirements
+- **Always** include timestamp in error responses
+- **Always** provide structured error responses
+- **Always** include error categorization for monitoring
+- **Never** expose sensitive information in error messages
+
+## Security Checklist
+
+### Pre-deployment Validation
+- [ ] All endpoints have `securedBy` declarations
+- [ ] All types use `additionalProperties: false`
+- [ ] All string inputs have validation patterns
+- [ ] All responses include proper Content-Type headers with patterns
+- [ ] Rate limiting (429) responses are implemented
+- [ ] HTTPS is enforced
+- [ ] Bearer token validation patterns are applied
+- [ ] Error responses follow StandardError format
+- [ ] No sensitive data is exposed in examples
+- [ ] Comprehensive API documentation is provided

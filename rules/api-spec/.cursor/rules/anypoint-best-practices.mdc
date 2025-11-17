@@ -1,0 +1,194 @@
+---
+globs: *.raml,*.yaml,*.yml
+description: Anypoint Best Practices for RAML API specifications
+---
+
+# Anypoint Best Practices for RAML APIs
+
+Based on the governance rules applied to [demo-saleforce.raml](mdc:demo-saleforce.raml), follow these best practices:
+
+## API Structure and Documentation
+
+### Required RAML Header
+```raml
+#%RAML 1.0
+title: [Descriptive API Title]
+description: |
+  ## [API Name]
+  
+  Comprehensive description explaining the API's purpose, security features,
+  authentication requirements, and usage guidelines.
+  
+  ### Security Features
+  - List all security implementations
+  
+  ### Authentication
+  - Detailed authentication instructions
+  
+  ### Rate Limiting
+  - Rate limiting policies and behavior
+  
+  ### API Documentation
+  - Documentation standards and schema usage
+  
+  ### Base URL Structure
+  - URL pattern explanation
+```
+
+### Base URI and Versioning
+- Use static versioning in baseUri: `https://domain.api.com/api/v1`
+- Include version in the RAML: `version: v1`
+- Add documentation section with title and content
+- Always use HTTPS protocol enforcement
+
+### Documentation Requirements
+```raml
+documentation:
+- title: [Documentation Title]
+  content: |
+    Welcome message and comprehensive API documentation.
+```
+
+## Data Types and Schemas
+
+### Naming Conventions
+- **AVOID** generic names ending in "Response" or "Request"
+- **USE** specific, descriptive names:
+  - ✅ `GreetingMessage` instead of `HelloWorldResponse`
+  - ✅ `StandardError` instead of `ApiErrorResponse`
+  - ✅ `UserProfile` instead of `UserResponse`
+
+### Schema Definition
+```raml
+types:
+  SpecificDataType:
+    type: object
+    description: Clear description of the data structure
+    additionalProperties: false  # Always include for security
+    properties:
+      fieldName:
+        type: string
+        description: Field description
+        example: Sample value
+    example:
+      fieldName: Complete example
+```
+
+## Security Implementation
+
+### OAuth 2.0 Security Scheme
+```raml
+securitySchemes:
+  oauth_2_0:
+    description: |
+      OAuth 2.0 authentication with client credentials grant type.
+      Include detailed authentication instructions.
+    type: OAuth 2.0
+    describedBy:
+      headers:
+        Authorization:
+          description: Bearer token format description
+          type: string
+          pattern: ^Bearer\s+[A-Za-z0-9\-\._~\+\/]+=*$
+          example: Bearer [token_example]
+      responses:
+        401:
+          description: Unauthorized error description
+          headers:
+            Content-Type:
+              pattern: ^application/json$
+          body:
+            application/json:
+              type: StandardError
+        403:
+          description: Forbidden error description
+          headers:
+            Content-Type:
+              pattern: ^application/json$
+          body:
+            application/json:
+              type: StandardError
+    settings:
+      authorizationUri: https://auth.example.com/oauth2/authorize
+      accessTokenUri: https://auth.example.com/oauth2/token
+      authorizationGrants: [ client_credentials ]
+```
+
+## Response Standards
+
+### Required Response Elements
+- All responses MUST have explicit Content-Type headers with patterns
+- All responses MUST use defined data types
+- Include comprehensive error responses (401, 403, 429)
+- Add rate limiting responses with Retry-After headers
+
+### Response Template
+```raml
+responses:
+  200:
+    description: Success description
+    headers:
+      Content-Type:
+        description: Media type of the response
+        type: string
+        pattern: ^application/json$
+        example: application/json
+    body:
+      application/json:
+        type: [SpecificDataType]
+        example:
+          field: value
+  401:
+    description: Unauthorized description
+    headers:
+      Content-Type:
+        pattern: ^application/json$
+    body:
+      application/json:
+        type: StandardError
+  403:
+    description: Forbidden description
+    headers:
+      Content-Type:
+        pattern: ^application/json$
+    body:
+      application/json:
+        type: StandardError
+  429:
+    description: Rate limit exceeded
+    headers:
+      Content-Type:
+        pattern: ^application/json$
+      Retry-After:
+        type: integer
+        example: 60
+    body:
+      application/json:
+        type: StandardError
+```
+
+## Endpoint Best Practices
+
+### Resource Definition
+```raml
+/resourceName:
+  get:
+    displayName: [Clear Display Name]
+    description: |
+      Detailed description of what the endpoint does,
+      including authentication requirements and expected behavior.
+    securedBy: [ oauth_2_0 ]
+    responses:
+      # Include all standard responses
+```
+
+## Validation Rules
+
+1. **Always** include `additionalProperties: false` in type definitions
+2. **Always** use strict patterns for Content-Type headers: `^application/json$`
+3. **Always** provide examples for all types and responses
+4. **Always** include comprehensive error handling
+5. **Never** use generic naming patterns (avoid "Response", "Request" suffixes)
+6. **Always** enforce HTTPS protocol
+7. **Always** include rate limiting (429) responses
+8. **Always** provide detailed descriptions for all elements

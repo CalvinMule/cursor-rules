@@ -1,0 +1,146 @@
+---
+description: Flow design patterns and comprehensive error handling strategies for robust MuleSoft applications
+globs:
+  - "src/main/mule/**/*.xml"
+  - "src/main/mule/flows/**"
+  - "src/main/mule/error-handlers/**"
+  - "**/global-error.xml"
+  - "**/common-error.xml"
+alwaysApply: false
+---
+# MuleSoft Flow Design and Error Handling Standards
+
+## Flow Type Differentiation
+
+### Flow Types
+- **Public Flows**: Triggered by listeners (e.g., `<http:listener>`) - entry points
+- **Private Flows**: No listener, called via `<flow-ref>` - complete business logic
+- **Subflows**: Reusable blocks without own error handling - inherit from caller
+
+### Usage Guidelines
+- **MUST** use Public Flows for external interfaces
+- **MUST** use Private Flows for complete business logic encapsulation
+- **MUST** use Subflows for common sequences without transactional state
+
+## Payload Preservation with flow-ref
+
+### Target Attribute Usage
+**MUST** use `target` and `targetValue` to preserve payloads:
+```xml
+<logger level="INFO" message="Payload before: #[payload]" />
+<flow-ref name="my-private-flow" target="subflowResult" />
+<logger level="INFO" message="Payload after: #[payload]" />
+<logger level="INFO" message="Result: #[vars.subflowResult]" />
+```
+
+## Input Validation Standards
+
+### Choice Router Pattern
+**MUST** validate inputs at flow beginning:
+```xml
+<choice doc:name="Validate Required Parameters">
+    <when expression="#[vars.userId != null and !isBlank(vars.userId)]">
+        <logger level="INFO" message="Parameters are valid."/>
+        <!-- Main logic continues here -->
+    </when>
+    <otherwise>
+        <set-payload value="#[{'error': 'MISSING_PARAMETER', 'message': 'userId is required.'}]" />
+        <set-variable variableName="httpStatus" value="400" />
+    </otherwise>
+</choice>
+```
+
+### Validation Rules
+- **MUST** check for "happy path" in `<when>` condition
+- **MUST** handle invalid inputs in `<otherwise>` block
+- **MUST** set appropriate HTTP status codes
+- **SHOULD** provide descriptive error messages
+
+## Centralized Error Handling
+
+### Global Error Handler
+**MUST** implement centralized error handling:
+```xml
+<!-- In common-error.xml -->
+<flow name="global-error-handler">
+    <ee:transform doc:name="Standard Error Response">
+        <ee:variables>
+            <ee:set-variable variableName="httpStatus"><![CDATA[500]]></ee:set-variable>
+        </ee:variables>
+        <ee:message>
+            <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    "error": {
+        "type": error.errorType.identifier,
+        "description": error.description,
+        "correlationId": correlationId
+    }
+}]]></ee:set-payload>
+        </ee:message>
+    </ee:transform>
+    <logger level="ERROR" message="#[payload]" />
+</flow>
+```
+
+## Specific Connector Error Handling
+
+### HTTP Request Error Pattern
+**MUST** handle specific connector errors:
+```xml
+<try doc:name="Try External API Call">
+    <http:request ... />
+    <error-handler>
+        <on-error-continue type="HTTP:TIMEOUT">
+            <logger level="ERROR" message="API timeout"/>
+        </on-error-continue>
+        <on-error-continue type="HTTP:CONNECTIVITY">
+            <logger level="ERROR" message="Connection failed"/>
+        </on-error-continue>
+        <on-error-continue expression="#[attributes.statusCode >= 400 and attributes.statusCode < 500]">
+            <logger level="WARN" message="Client error: #[attributes.statusCode]"/>
+        </on-error-continue>
+    </error-handler>
+</try>
+```
+
+## Standard Error Response Format
+
+### Error Structure
+**MUST** use consistent JSON error structure:
+```dataweave
+%dw 2.0
+output application/json
+---
+{
+    errorCode: vars.errorCode default "UNKNOWN_ERROR",
+    message: vars.errorMessage default "An unexpected error occurred.",
+    timestamp: now() as String { format: "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" },
+    correlationId: correlationId
+}
+```
+
+## Variable Setting Best Practices
+
+### Consolidated Variable Setting
+**SHOULD** use single `<ee:transform>` for multiple variables:
+```xml
+<ee:transform>
+    <ee:variables>
+        <ee:set-variable variableName="orderId"><![CDATA[payload.order.id]]></ee:set-variable>
+        <ee:set-variable variableName="customerId"><![CDATA[payload.customer.id]]></ee:set-variable>
+        <ee:set-variable variableName="shippingAddress"><![CDATA[payload.order.shippingAddress]]></ee:set-variable>
+    </ee:variables>
+</ee:transform>
+```
+
+## Flow Design Rules
+
+1. **MUST** differentiate between flow types appropriately
+2. **MUST** validate inputs early in flow execution
+3. **MUST** implement centralized error handling
+4. **MUST** handle connector-specific errors
+5. **MUST** use consistent error response formats
+6. **MUST** preserve payloads when using flow-ref
+7. **SHOULD** consolidate variable setting operations

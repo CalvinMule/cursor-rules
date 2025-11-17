@@ -1,0 +1,198 @@
+---
+description: Comprehensive logging and monitoring standards for effective debugging, auditing, and observability
+globs:
+  - "src/main/mule/**/*.xml"
+  - "src/main/resources/log4j2*.xml"
+  - "**/logback*.xml"
+  - "src/main/resources/dwl/logging/**/*.dwl"
+alwaysApply: fale
+---
+
+# MuleSoft Logging and Monitoring Standards
+
+## Key Event Logging
+
+### Critical Logging Points
+**MUST** log at these key points in flows:
+- **Flow Start and End**: When main flow triggers and completes
+- **External Calls**: Before and after external system calls
+- **Branching Decisions**: Which path taken in `<choice>` router
+- **Error Scenarios**: Full error object in error handlers
+
+### Logging Examples
+```xml
+<!-- Flow start -->
+<logger level="INFO" message="Processing order request - CorrelationID: #[correlationId]" />
+
+<!-- Before external call -->
+<logger level="INFO" message="Calling Salesforce API - CorrelationID: #[correlationId]" />
+
+<!-- Choice path taken -->
+<logger level="INFO" message="Validation passed - CorrelationID: #[correlationId]" />
+```
+
+## Log Level Standards
+
+### Semantic Log Level Usage
+**MUST** use appropriate log levels:
+
+| Level | Usage | Examples |
+|-------|-------|----------|
+| **ERROR** | Exceptions/failures halting process | `on-error-propagate` blocks, system failures |
+| **WARN** | Handled issues not stopping flow | Fallback values, cache misses, invalid parameters |
+| **INFO** | Normal successful execution | "Processing order 123", "Retrieved 50 users" |
+| **DEBUG** | Detailed technical information | Payload states, variable values (non-sensitive) |
+| **TRACE** | Component-level execution details | Granular component tracing |
+
+## Correlation ID Integration
+
+### Mandatory Correlation ID Usage
+**MUST** include correlation ID in every log message:
+
+```xml
+<logger level="INFO"
+    message="#['CorrelationID: ' ++ correlationId ++ ' - About to call Salesforce API']" />
+```
+
+### Correlation ID Rules
+- **MUST** include `correlationId` in all log messages
+- **MUST** use correlation ID for transaction tracing
+- **SHOULD** propagate correlation ID to external systems
+
+## Standard Log Format
+
+### Structured Logging Pattern
+**SHOULD** use consistent log message format:
+
+```xml
+<!-- Simple format -->
+<logger level="INFO"
+    message="#['CorrelationID: ' ++ correlationId ++ ' - Flow: my-flow - User: ' ++ (vars.userId default 'N/A') ++ ' - Message: Processing order']" />
+```
+
+### JSON Structured Logging
+**SHOULD** use JSON format for structured logging:
+
+```xml
+<logger level="INFO"
+    message="#[
+        output application/json ---
+        {
+            timestamp: now(),
+            level: 'INFO',
+            correlationId: correlationId,
+            flow: 'my-main-flow',
+            message: 'Processing new order',
+            businessId: payload.orderId
+        }
+    ]" />
+```
+
+## Sensitive Information Protection
+
+### Data Masking Requirements
+**NEVER** log sensitive information in plain text:
+
+#### Prohibited Data
+- Passwords, tokens, API keys
+- Personally Identifiable Information (PII)
+- Credit card numbers, SSNs
+- Full request/response payloads with sensitive data
+
+#### Masking Pattern
+```dataweave
+// Log masked payload instead of original
+{
+    "username": payload.username,
+    "transactionId": payload.transactionId,
+    "creditCard": "****-****-****-" ++ right(payload.creditCard, 4),
+    "sessionToken": "********"
+}
+```
+
+## Rich Error Context Logging
+
+### Enhanced Error Logging
+**MUST** provide comprehensive error context:
+
+```xml
+<on-error-propagate type="ANY">
+    <logger level="ERROR" message="#[
+        output application/json ---
+        {
+            timestamp: now(),
+            correlationId: correlationId,
+            error: {
+                type: error.errorType,
+                description: error.description,
+                cause: error.cause
+            },
+            context: {
+                flow: 'my-failing-flow',
+                userId: vars.userId,
+                httpStatus: attributes.statusCode
+            }
+        }
+    ]" />
+</on-error-propagate>
+```
+
+## Payload Logging Guidelines
+
+### Selective Payload Logging
+**SHOULD** log only necessary payload information:
+
+```xml
+<!-- Good: Selective logging -->
+<logger level="INFO" doc:name="Log Order ID"
+    message="Processing order. correlationId=#[correlationId], orderId=#[payload.orderId]" />
+
+<!-- Bad: Full payload logging -->
+<logger level="DEBUG" doc:name="Log Full Payload" message="#[payload]" />
+```
+
+## Performance Optimization
+
+### Asynchronous Logging
+**SHOULD** configure asynchronous logging for production:
+
+```xml
+<!-- log4j2.xml -->
+<Configuration>
+    <Appenders>
+        <Async name="AsyncFile">
+            <AppenderRef ref="File"/>
+        </Async>
+        <RollingFile name="File" fileName="${sys:mule.home}/logs/my-app.log">
+            <!-- layout and policies -->
+        </RollingFile>
+    </Appenders>
+    <Loggers>
+        <Root level="INFO">
+            <AppenderRef ref="AsyncFile"/>
+        </Root>
+    </Loggers>
+</Configuration>
+```
+
+## Logging Best Practices
+
+### Mandatory Requirements
+1. **MUST** log at critical flow points
+2. **MUST** use semantic log levels appropriately
+3. **MUST** include correlation ID in all messages
+4. **MUST** provide rich error context
+5. **NEVER** log sensitive information
+6. **MUST** use consistent log formatting
+
+### Performance Recommendations
+1. **SHOULD** use asynchronous logging in production
+2. **SHOULD** avoid logging full payloads
+3. **SHOULD** use structured JSON logging
+
+### Anti-Patterns to Avoid
+- ❌ Logging full payloads with sensitive data
+- ❌ Missing correlation IDs in log messages
+- ❌ Inconsistent log formatting across flows
+- ❌ Using wrong log levels for events
+- ❌ Generic error messages without context

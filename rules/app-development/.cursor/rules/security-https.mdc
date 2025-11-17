@@ -1,0 +1,172 @@
+---
+description: Security standards and HTTPS/TLS configuration for secure MuleSoft applications and API protection
+globs:
+  - "src/main/resources/keystores/**"
+  - "**/global-secured-config.xml"
+  - "**/tls-*.xml"
+  - "src/main/resources/certificates/**"
+  - "**/mule-artifact.json"
+alwaysApply: false
+---
+
+# MuleSoft Security and HTTPS Standards
+
+## HTTPS Configuration
+
+### External Listener Requirements
+**MUST** configure HTTPS for all public-facing HTTP listeners:
+
+```xml
+<!-- in global-config.xml -->
+<tls:context name="My_Server_TLS_Context">
+    <tls:key-store type="jks"
+        path="keystores/server-keystore.jks"
+        alias="my-server-cert"
+        keyPassword="${secure::server.keystore.key.password}"
+        password="${secure::server.keystore.password}" />
+</tls:context>
+
+<http:listener-config name="HTTPS_Listener_config">
+    <http:listener-connection host="0.0.0.0" port="${https.port}" 
+        tlsContext="My_Server_TLS_Context" />
+</http:listener-config>
+```
+
+### HTTPS Rules
+- **MUST** use HTTPS for all external/public listeners
+- **MUST** configure TLS context with proper keystores
+- **MUST** encrypt keystore passwords using secure properties
+
+## Mutual TLS (mTLS) Configuration
+
+### Outbound mTLS Setup
+**MUST** configure mTLS for external services requiring mutual authentication:
+
+```xml
+<!-- in global-secured-config.xml -->
+<tls:context name="My_Client_TLS_Context">
+    <!-- Keystore with client identity -->
+    <tls:key-store type="jks"
+        path="keystores/client-keystore.jks"
+        alias="my-client-cert"
+        keyPassword="${secure::client.keystore.key.password}"
+        password="${secure::client.keystore.password}" />
+    <!-- Truststore with trusted server certificates -->
+    <tls:trust-store type="jks"
+        path="keystores/truststore.jks"
+        password="${secure::truststore.password}" />
+</tls:context>
+```
+
+## Credential Security
+
+### Secure Properties Requirements
+**MUST** follow secure credential practices:
+- **NEVER** store plain-text secrets in project files
+- **MUST** use Secure Properties Extension for all credentials
+- **MUST** reference encrypted values with `secure::` prefix
+- **MUST** manage encryption keys externally
+
+### Runtime Key Management
+```bash
+# Pass master encryption key as runtime argument
+-M-Dencryption.key=A_VERY_SECRET_KEY
+```
+
+## Keystore vs Truststore Understanding
+
+### Keystore (Identity)
+- **Purpose**: Holds server's private key and certificate
+- **Usage**: Proves "who you are" to clients
+- **Configuration**: On listener side for inbound connections
+
+### Truststore (Trust)
+- **Purpose**: Holds public certificates of trusted servers/CAs
+- **Usage**: Verifies authenticity of external services
+- **Configuration**: On HTTP Request for outbound connections
+
+```xml
+<!-- Example: Request with truststore -->
+<http:request-config name="HTTP_Request_Mutual_TLS">
+    <http:request-connection host="${api.host}">
+        <tls:context>
+            <tls:trust-store
+                path="keystores/my-truststore.jks"
+                password="${secure::truststore.password}" />
+        </tls:context>
+    </http:request-connection>
+</http:request-config>
+```
+
+## API Policy Implementation
+
+### Security Policy Strategy
+**SHOULD** leverage API Manager policies over custom flow logic:
+
+#### Common Security Policies
+- **Rate Limiting/Throttling**: Protect backend services from overload
+- **Client ID Enforcement**: Ensure only registered clients access APIs
+- **JWT Validation**: Validate JSON Web Tokens
+- **IP Whitelisting/Blacklisting**: Restrict access by IP address
+
+## Input Validation Security
+
+### Format Validation
+**MUST** implement robust input validation beyond null checks:
+
+```xml
+<choice doc:name="Validate organizationId format">
+    <when expression='#[vars.organizationId matches /^[a-f0-9\\-]{36}$/]'>
+        <logger level="DEBUG" message="organizationId has valid format"/>
+    </when>
+    <otherwise>
+        <raise-error type="SECURITY:INVALID_INPUT"
+                     description="Parameter 'organizationId' is not a valid UUID." />
+    </otherwise>
+</choice>
+```
+
+### Input Validation Rules
+- **MUST** use regex validation for known formats (UUIDs, IDs)
+- **MUST** sanitize inputs used in queries or file paths
+- **MUST** validate format and content, not just null checks
+- **MUST** raise appropriate security errors for invalid inputs
+
+## Standard Security Headers
+
+### Outbound Request Headers
+**SHOULD** include standard security headers in external API calls:
+
+```xml
+<http:headers><![CDATA[#[output application/java
+---
+{
+    "Authorization": "Bearer " ++ vars.token,
+    "User-Agent": p('app.name') ++ "/" ++ p('app.version'),
+    "X-Correlation-ID": correlationId,
+    "Accept": "application/json"
+}
+]]]></http:headers>
+```
+
+## Security Best Practices
+
+### Mandatory Requirements
+1. **MUST** use HTTPS for all external listeners
+2. **MUST** encrypt all credentials and certificates
+3. **MUST** configure mTLS for services requiring mutual authentication
+4. **MUST** validate input formats with regex patterns
+5. **MUST** separate keystores from truststores appropriately
+6. **MUST** manage encryption keys externally
+
+### Recommended Practices
+1. **SHOULD** use API Manager policies for system security
+2. **SHOULD** include standard security headers
+3. **SHOULD** implement comprehensive input validation
+
+### Security Anti-Patterns
+- ❌ Plain-text credentials in configuration files
+- ❌ Missing HTTPS on public endpoints
+- ❌ Inadequate input validation
+- ❌ Mixing security logic with business logic
+- ❌ Storing encryption keys in project repository

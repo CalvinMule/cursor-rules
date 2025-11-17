@@ -1,0 +1,300 @@
+---
+description: MuleSoft API design patterns and integration guidelines
+globs: *.raml,*.yaml,*.yml,*.xml
+---
+
+# MuleSoft API Design Patterns
+
+Based on the secure implementation in [demo-saleforce.raml](mdc:demo-saleforce.raml), follow these MuleSoft-specific patterns:
+
+## API-Led Connectivity Patterns
+
+### System APIs
+For system APIs connecting to core systems:
+```raml
+title: [System Name] System API
+description: |
+  System API providing secure access to [System Name] core functionality.
+  Implements canonical data models and system-specific operations.
+  
+baseUri: https://domain.api.com/api/v1
+```
+
+### Process APIs
+For process APIs orchestrating business processes:
+```raml
+title: [Process Name] Process API  
+description: |
+  Process API orchestrating [business process description].
+  Aggregates data from multiple system APIs to support business operations.
+```
+
+### Experience APIs
+For experience APIs serving specific channels:
+```raml
+title: [Channel] Experience API
+description: |
+  Experience API optimized for [channel/application] consumption.
+  Provides channel-specific data formats and user experience optimization.
+```
+
+## MuleSoft Security Patterns
+
+### Client Credentials OAuth 2.0
+Standard pattern for server-to-server authentication:
+```raml
+securitySchemes:
+  oauth_2_0:
+    description: |
+      OAuth 2.0 with client credentials grant type for server-to-server authentication.
+      Suitable for system and process APIs.
+    type: OAuth 2.0
+    settings:
+      authorizationUri: https://auth.example.com/oauth2/authorize
+      accessTokenUri: https://auth.example.com/oauth2/token
+      authorizationGrants: [ client_credentials ]
+```
+
+### API Key Authentication
+For simpler authentication scenarios:
+```raml
+securitySchemes:
+  api_key:
+    description: API Key authentication for lightweight security
+    type: Pass Through
+    describedBy:
+      headers:
+        X-API-Key:
+          description: API Key for authentication
+          type: string
+          pattern: ^[A-Za-z0-9]{32,}$
+```
+
+## Data Transformation Patterns
+
+### Canonical Data Models
+Define reusable data types for consistency:
+```raml
+types:
+  Address:
+    type: object
+    additionalProperties: false
+    properties:
+      street:
+        type: string
+        example: "123 Main St"
+      city:
+        type: string
+        example: "San Francisco"
+      state:
+        type: string
+        pattern: ^[A-Z]{2}$
+        example: "CA"
+      zipCode:
+        type: string
+        pattern: ^\d{5}(-\d{4})?$
+        example: "94105"
+```
+
+### Error Handling Patterns
+Consistent error responses across all APIs:
+```raml
+types:
+  MuleSoftError:
+    type: object
+    additionalProperties: false
+    properties:
+      correlationId:
+        type: string
+        description: Unique correlation ID for tracing
+        example: "550e8400-e29b-41d4-a716-446655440000"
+      error:
+        type: string
+        description: Error category
+        example: "VALIDATION_ERROR"
+      message:
+        type: string
+        description: Human-readable error message
+        example: "Invalid input format"
+      timestamp:
+        type: datetime
+        description: Error occurrence timestamp
+        example: "2023-01-01T12:00:00Z"
+      details:
+        type: array
+        description: Additional error details
+        items:
+          type: object
+          properties:
+            field:
+              type: string
+            issue:
+              type: string
+```
+
+## Resource Design Patterns
+
+### Collection Resources
+Standard pattern for collection endpoints:
+```raml
+/users:
+  get:
+    displayName: Get Users
+    description: Retrieve a paginated list of users
+    securedBy: [ oauth_2_0 ]
+    queryParameters:
+      limit:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+        example: 20
+      offset:
+        type: integer
+        minimum: 0
+        default: 0
+        example: 0
+    responses:
+      200:
+        body:
+          application/json:
+            type: UserCollection
+  post:
+    displayName: Create User
+    description: Create a new user
+    securedBy: [ oauth_2_0 ]
+    body:
+      application/json:
+        type: CreateUserRequest
+    responses:
+      201:
+        body:
+          application/json:
+            type: UserProfile
+```
+
+### Individual Resource Pattern
+```raml
+/users/{userId}:
+  uriParameters:
+    userId:
+      type: string
+      pattern: ^[a-zA-Z0-9\-_]{1,50}$
+      example: "user123"
+  get:
+    displayName: Get User
+    description: Retrieve a specific user by ID
+    securedBy: [ oauth_2_0 ]
+    responses:
+      200:
+        body:
+          application/json:
+            type: UserProfile
+      404:
+        body:
+          application/json:
+            type: MuleSoftError
+```
+
+## Integration Patterns
+
+### Health Check Endpoint
+Standard health check for monitoring:
+```raml
+/health:
+  get:
+    displayName: Health Check
+    description: API health status endpoint for monitoring
+    responses:
+      200:
+        body:
+          application/json:
+            type: object
+            properties:
+              status:
+                type: string
+                enum: [UP, DOWN]
+              timestamp:
+                type: datetime
+              version:
+                type: string
+            example:
+              status: UP
+              timestamp: "2023-01-01T12:00:00Z"
+              version: "1.0.0"
+```
+
+### Async Processing Pattern
+For long-running operations:
+```raml
+/async-operations:
+  post:
+    displayName: Start Async Operation
+    description: Initiate an asynchronous operation
+    securedBy: [ oauth_2_0 ]
+    responses:
+      202:
+        description: Operation accepted for processing
+        headers:
+          Location:
+            description: URL to check operation status
+            type: string
+            example: "/async-operations/op123/status"
+        body:
+          application/json:
+            type: object
+            properties:
+              operationId:
+                type: string
+              status:
+                type: string
+                enum: [PENDING, PROCESSING]
+              estimatedCompletion:
+                type: datetime
+
+/async-operations/{operationId}/status:
+  get:
+    displayName: Get Operation Status
+    description: Check the status of an asynchronous operation
+    securedBy: [ oauth_2_0 ]
+    responses:
+      200:
+        body:
+          application/json:
+            type: object
+            properties:
+              operationId:
+                type: string
+              status:
+                type: string
+                enum: [PENDING, PROCESSING, COMPLETED, FAILED]
+              result:
+                type: object
+                required: false
+```
+
+## MuleSoft Governance Guidelines
+
+### API Naming Conventions
+- **System APIs**: `[SystemName]-system-api`
+- **Process APIs**: `[ProcessName]-process-api`
+- **Experience APIs**: `[Channel]-experience-api`
+
+### Version Management
+- Use semantic versioning: `v1`, `v2`, etc.
+- Include version in baseUri: `/api/v1`
+- Maintain backward compatibility within major versions
+
+### Documentation Standards
+- Include comprehensive API descriptions
+- Document all security requirements
+- Provide realistic examples
+- Include integration guidelines
+- Document error scenarios
+
+### Performance Considerations
+- Implement pagination for collection resources
+- Use appropriate HTTP caching headers
+- Include rate limiting
+- Optimize payload sizes
+- Document performance characteristics

@@ -1,0 +1,172 @@
+---
+description: Environment-specific properties configuration standards and secure property management practices based on Aristocrat Confluence standards
+globs:
+  - "src/main/resources/properties/**"
+  - "src/main/resources/*.yaml"
+  - "src/main/resources/*.properties"
+  - "**/config/*.xml"
+alwaysApply: false
+confluenceSource: "https://aristocrat.atlassian.net/wiki/spaces/AM/pages/2912190728/02.+Properties+and+Configuration"
+---
+# MuleSoft Properties and Configuration Standards
+
+> **Source**: Based on [Aristocrat Confluence Documentation](https://aristocrat.atlassian.net/wiki/spaces/AM/pages/2912190728/02.+Properties+and+Configuration)
+
+Properly managing configuration and properties is essential for creating flexible and easily deployable Mule applications that can be promoted through different environments (Dev, Test, Prod) without code changes.
+
+## Environment-Specific Property Files
+
+### File Naming Convention
+**MUST** use this pattern in `src/main/resources/properties/`:
+
+| File | Purpose |
+|------|---------|
+| `config.yaml` | Unsecured, common to all environments |
+| `config-{env}.yaml` | Unsecured, environment-specific |
+| `config-secure-{env}.yaml` | **Secured**, environment-specific |
+
+### Configuration Loading
+A single `configuration-properties` element in `global-config.xml` loads the file corresponding to the current environment (`${mule.env}`).
+
+```xml
+<!-- in global-config.xml -->
+<configuration-properties file="properties/config-${mule.env}.yaml" />
+```
+
+## Use Secure Properties for All Credentials
+
+Any sensitive value (client secrets, passwords, tokens, etc.) **MUST** be encrypted using the Secure Properties Tool and stored in the appropriate environment-specific secure file (e.g., `config-secure-dev.yaml`).
+
+### Encryption Process
+The process involves:
+1. Adding the `mule-secure-configuration-property-module` dependency to your `pom.xml`
+2. Encrypting your sensitive values using the secure properties tool
+3. Storing the encrypted values in the correct `config-secure-{env}.yaml` file
+4. Configuring the `<secure-properties:config>` in `global-secured-config.xml` to read the file
+
+### Requirements
+- **MUST** encrypt all sensitive values (passwords, tokens, API keys)
+- **MUST** use `mule-secure-configuration-property-module` dependency
+- **MUST** store encrypted values in `config-secure-{env}.yaml`
+- **MUST** reference with `secure::` prefix
+
+### Secure Configuration
+```xml
+<!-- in global-secured-config.xml -->
+<secure-properties:config name="Secure_Properties_Config"
+    file="properties/config-secure-${mule.env}.yaml"
+    key="${mule.key}">
+</secure-properties:config>
+```
+
+### Usage Pattern
+```xml
+<http:request-config name="API_Config">
+    <http:request-connection host="${api.host}"
+        password="${secure::api.password}" />
+</http:request-config>
+```
+
+## CloudHub Security
+
+### Secure Properties Masking
+**MUST** list sensitive properties in `mule-artifact.json`:
+```json
+{
+  "minMuleVersion": "4.3.0",
+  "secureProperties": [
+    "mule.key",
+    "anypoint.platform.client_id",
+    "anypoint.platform.client_secret",
+    "secure::db.password"
+  ]
+}
+```
+
+## Use `${...}` for Property Placeholders in XML
+
+In Mule 4, you can access properties in your XML configuration using either the legacy `${...}` syntax or the DataWeave `p('...')` expression.
+
+This project uses the `${...}` syntax for its clarity and consistency in XML definitions. While `p('...')` is required for more complex DataWeave expressions, using `${...}` for direct property access in component attributes is the standard for this codebase.
+
+### XML Configuration Standard
+**MUST** use `${...}` syntax for property placeholders:
+
+**Correct for this Project:**
+```xml
+<http:listener-config name="HTTP_Listener_config">
+    <http:listener-connection host="0.0.0.0" port="${http.port}" />
+</http:listener-config>
+
+<http:request-config name="HTTP_Request_config" basePath="${some.api.base.path}">
+    <http:request-connection host="${some.api.host}" />
+</http:request-config>
+```
+
+**Avoid in this Project:**
+```xml
+<http:listener-config name="HTTP_Listener_config">
+    <!-- Avoid this syntax for consistency in this project -->
+    <http:listener-connection host="0.0.0.0" port="#[p('http.port')]" />
+</http:listener-config>
+```
+
+This convention ensures that anyone reading the XML can immediately identify property placeholders without needing to parse DataWeave expressions.
+
+## Hierarchical Properties (YAML)
+
+### Structure Standard
+```yaml
+# config.yaml
+http:
+  port: "8081"
+
+api:
+  host: "api.example.com"
+  base-path: "/api/v1"
+  credentials:
+    client-id: "abc"
+    client-secret: "xyz" # Use secure properties!
+```
+
+### Accessing Hierarchical Properties
+**Accessing in DataWeave/XML:**
+```
+p('some-api.host')
+p('some-api.credentials.client-id')
+```
+
+**XML Access Pattern:**
+```xml
+<http:request-config basePath="${api.base-path}">
+    <http:request-connection host="${api.host}" />
+</http:request-config>
+```
+
+## Environment Strategy
+
+### Supported Environments
+- `dev` - Development environment
+- `test` - Testing environment  
+- `qa` - Quality assurance environment
+- `prod` - Production environment
+
+### Dynamic Loading
+```xml
+<global-property name="env" value="dev" />
+<configuration-properties file="${env}.yaml" />
+```
+
+## Security Rules
+
+### Credential Management
+- **NEVER** store plain-text secrets in project files
+- **MUST** use external encryption keys
+- **MUST** pass master key as runtime argument: `-M-Dencryption.key=SECRET_KEY`
+
+### Best Practices
+1. **MUST** externalize all environment-specific values
+2. **MUST** encrypt all sensitive data
+3. **MUST** use standard file naming conventions
+4. **MUST** mask sensitive properties in CloudHub
+5. **SHOULD** use YAML for hierarchical properties

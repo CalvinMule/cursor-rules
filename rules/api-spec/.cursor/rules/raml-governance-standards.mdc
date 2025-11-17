@@ -1,0 +1,152 @@
+---
+globs: *.raml,*.yaml,*.yml
+alwaysApply: true
+---
+
+# RAML Governance Standards
+
+This rule ensures all RAML files in the project follow the governance standards established in [demo-saleforce.raml](mdc:demo-saleforce.raml).
+
+## Critical Governance Requirements
+
+### 1. File Structure Standards
+Every RAML file MUST follow this structure:
+```raml
+#%RAML 1.0
+
+title: [Descriptive Title]
+description: |
+  ## [API Name]
+  [Comprehensive description with sections for Security, Authentication, Rate Limiting, etc.]
+
+baseUri: https://domain.api.com/api/v1
+protocols: [ HTTPS ]
+mediaType: application/json
+version: v1
+documentation:
+- title: [Documentation Title]
+  content: |
+    [Documentation content]
+
+types:
+  [Specific data types with additionalProperties: false]
+
+securitySchemes:
+  [OAuth 2.0 or appropriate security scheme]
+
+[Resource definitions]
+```
+
+### 2. Mandatory Security Implementation
+- **OAuth 2.0** authentication MUST be implemented
+- **All endpoints** MUST use `securedBy: [ oauth_2_0 ]`
+- **Bearer token validation** MUST include regex patterns
+- **HTTPS enforcement** MUST be declared: `protocols: [ HTTPS ]`
+
+### 3. Data Type Requirements
+- **NEVER** use generic names ending in "Response" or "Request"
+- **ALWAYS** use `additionalProperties: false` for security
+- **ALWAYS** provide comprehensive examples
+- **ALWAYS** include detailed descriptions
+
+### 4. Response Standards
+All endpoints MUST include these responses:
+- **200**: Success with proper data type
+- **401**: Unauthorized with StandardError type
+- **403**: Forbidden with StandardError type  
+- **429**: Rate limiting with Retry-After header
+
+### 5. Header Validation
+All Content-Type headers MUST include:
+```raml
+headers:
+  Content-Type:
+    description: Media type of the response
+    type: string
+    pattern: ^application/json$
+    example: application/json
+```
+
+### 6. Error Response Format
+Use this StandardError format consistently:
+```raml
+StandardError:
+  type: object
+  description: Standard error response format
+  additionalProperties: false
+  properties:
+    error:
+      type: string
+      description: Error type or code
+    message:
+      type: string
+      description: Human-readable error message
+    timestamp:
+      type: datetime
+      description: ISO 8601 timestamp when the error occurred
+```
+
+## Governance Validation Checklist
+
+Before committing any RAML file, verify:
+- [ ] No generic "Response"/"Request" type names
+- [ ] All types have `additionalProperties: false`
+- [ ] All endpoints have security applied
+- [ ] All responses include Content-Type headers with patterns
+- [ ] Rate limiting (429) responses are implemented
+- [ ] Comprehensive documentation is provided
+- [ ] HTTPS is enforced
+- [ ] OAuth 2.0 security scheme is properly configured
+- [ ] All examples are provided and realistic
+- [ ] Base URI follows the pattern: `https://domain.api.com/api/v1`
+
+## Common Anti-Patterns to Avoid
+
+### ❌ Bad Examples
+```raml
+# Generic naming
+types:
+  UserResponse:  # Too generic
+  ApiErrorResponse:  # Contains "Response"
+
+# Missing security
+/users:
+  get:  # No securedBy declaration
+
+# Open schemas
+types:
+  User:
+    type: object  # Missing additionalProperties: false
+
+# Missing patterns
+headers:
+  Content-Type:
+    type: string  # Missing pattern validation
+```
+
+### ✅ Good Examples
+```raml
+# Specific naming
+types:
+  UserProfile:  # Specific and descriptive
+  StandardError:  # Specific error type
+
+# Proper security
+/users:
+  get:
+    securedBy: [ oauth_2_0 ]  # Security applied
+
+# Closed schemas
+types:
+  UserProfile:
+    type: object
+    additionalProperties: false  # Secure schema
+
+# Pattern validation
+headers:
+  Content-Type:
+    type: string
+    pattern: ^application/json$  # Strict validation
+```
+
+This governance standard ensures all RAML specifications are secure, well-documented, and follow industry best practices.

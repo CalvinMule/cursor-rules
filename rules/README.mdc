@@ -1,0 +1,207 @@
+---
+description: Comprehensive overview of Aristocrat MuleSoft standards and governance rules for consistent development
+globs:
+  - "**/*"
+alwaysApply: false
+---
+
+# Aristocrat MuleSoft Cursor Rules
+
+## Overview
+This directory contains comprehensive Cursor rules and development resources derived from Aristocrat's MuleSoft standards and governance documents. These rules ensure consistent development practices across all MuleSoft integration projects.
+
+## Directory Structure
+
+### 📁 Rules (.cursor/rules/)
+Contains governance standards and best practices integrated into Cursor's rule engine:
+
+#### **Embedded Workspace Rules** (Always Applied)
+These critical standards are automatically enforced by Cursor:
+- **RAML Governance Standards**: File structure, security implementation, data types, response standards
+- **MuleSoft Flow Design**: Flow types, payload preservation, input validation, error handling
+- **DataWeave Best Practices**: Script externalization, defensive programming, reusable functions
+- **Security & HTTPS Standards**: TLS configuration, credential management, input validation
+- **Logging & Monitoring**: Key event logging, correlation IDs, sensitive data protection
+
+#### **Agent Requestable Rules** (On Demand)
+Additional detailed standards available via `@rule-name`:
+- `anypoint-best-practices`: RAML API specification guidelines
+- `mulesoft-api-patterns`: API design patterns and integration guidelines  
+- `owasp-api-security`: OWASP API Security Top 10 for RAML specifications
+- `01-project-structure`: Standard project structure and directory layout conventions
+- `02-properties-configuration`: Environment-specific properties and secure management
+- `09-maven-project-architecture`: Maven BOM and Parent POM structure
+
+### 📁 Commands (.cursor/commands/)
+Contains development automation and task management resources:
+
+#### **MuleSoft Development Tasks** (`mulesoft-development-tasks.mdc`)
+Comprehensive task list template for structured development:
+- **9 Development Phases**: From requirements to deployment
+- **280+ Specific Tasks**: Granular, actionable development steps
+- **Automated Validation Commands**: Built-in quality gate checkpoints
+- **AI Automation Instructions**: Guidelines for Cursor AI assistance
+- **Progress Tracking**: Checkbox-based completion tracking
+
+### 📁 Project Commands (/commands/)
+Root-level directory for project-specific development aids:
+- User-created checklists and development guides
+- Project-specific automation scripts
+- Team collaboration tools
+
+## Usage Guidelines
+
+### For Developers
+
+#### **Getting Started**
+1. **Review Embedded Rules**: Core standards are automatically applied by Cursor
+2. **Access Detailed Guidelines**: Use `@rule-name` to fetch specific rule details
+3. **Use Task Templates**: Copy `.cursor/commands/mulesoft-development-tasks.mdc` for new projects
+4. **Follow Naming Conventions**: Adhere to file and resource naming standards
+
+#### **During Development**
+1. **Leverage Task Lists**: Use phase-based development approach with built-in checkpoints
+2. **Validate Continuously**: Run automated validation commands at each checkpoint
+3. **Apply Security Standards**: Follow embedded security and credential management practices
+4. **Implement Proper Logging**: Use correlation IDs and structured logging patterns
+
+### For Code Reviews
+
+#### **Standards Validation**
+1. **Reference Embedded Rules**: Use always-applied rules as review checklist
+2. **Enforce Consistency**: Ensure adherence to project structure and naming conventions
+3. **Validate Security**: Check for proper credential handling and security practices
+4. **Verify Error Handling**: Ensure centralized error handling and proper flow design
+
+#### **Quality Assurance**
+1. **Use Validation Commands**: Run automated checks from task list during reviews
+2. **Check Documentation**: Ensure code follows logging and monitoring standards
+3. **Verify DataWeave Standards**: Confirm script externalization and naming conventions
+4. **Validate RAML Compliance**: Check API specifications against governance standards
+
+### For Project Setup
+
+#### **Initial Setup**
+1. **Copy Task Template**: Use `.cursor/commands/mulesoft-development-tasks.mdc` as project checklist
+2. **Follow Project Structure**: Implement standard MuleSoft directory layout
+3. **Configure Environments**: Set up environment-specific configurations using secure properties
+4. **Establish Development Process**: Use phase-based development with validation checkpoints
+
+#### **Ongoing Management**
+1. **Track Progress**: Mark completed tasks in development checklist
+2. **Run Validation**: Execute automated validation commands at checkpoints
+3. **Update Documentation**: Maintain current project documentation and ADRs
+4. **Monitor Compliance**: Regularly review against embedded governance standards
+
+## Implementation Priority
+
+### High Priority (Must Implement)
+- Project structure standards
+- Security and credential management
+- Error handling and logging
+- Environment configuration
+
+### Medium Priority (Should Implement)  
+- API design standards
+- Git branching strategy
+- Maven architecture
+- DataWeave best practices
+
+### Continuous Improvement
+- Monitoring and observability enhancements
+- Performance optimization
+- Documentation updates
+- Process refinements
+
+## Compliance and Governance
+
+### Mandatory Requirements
+All MuleSoft projects at Aristocrat **MUST**:
+- Follow standard project structure
+- Implement proper security practices
+- Use centralized error handling
+- Include comprehensive logging with correlation IDs
+- Follow environment-specific configuration management
+
+### Quality Gates
+Projects **SHOULD** pass these validation criteria:
+- Code structure matches standards
+- Security practices implemented
+- Proper error handling in place
+- Logging standards followed
+- Environment configurations correct
+
+## How to Use Commands and Rules
+
+### **Accessing Rules in Cursor**
+
+#### **Embedded Rules** (Always Active)
+These core standards are automatically applied:
+- Simply start development - rules are enforced automatically
+- Review rule violations in Cursor's diagnostics panel
+- No need to manually reference these rules
+
+#### **Detailed Rules** (On Demand)
+Access specific rule details using the `@` syntax:
+```
+@01-project-structure - Get project structure standards
+@02-properties-configuration - Get properties management guidelines  
+@anypoint-best-practices - Get RAML API specification guidelines
+@owasp-api-security - Get API security standards
+```
+
+### **Using Development Commands**
+
+#### **Task List Template**
+```bash
+# Copy the comprehensive task list for new projects
+cp .cursor/commands/mulesoft-development-tasks.mdc /commands/project-checklist.md
+
+# Customize for your specific project
+# Mark tasks complete with [x] as you progress
+```
+
+#### **Validation Commands**
+Built-in validation commands from the task list:
+```bash
+# Project Structure Validation
+find src -type d -name "mule" -o -name "common" -o -name "implementation"
+
+# Error Handling Validation  
+grep -r "on-error-continue\|on-error-propagate" src/main/mule/implementation/
+
+# DataWeave Validation
+find src/main/resources/dwl -name "*.dwl" | wc -l
+
+# Logging Validation
+grep -r "correlationId" src/main/mule/
+```
+
+### **Creating Project-Specific Commands**
+Add custom checklists and automation scripts to `/commands/`:
+- Development checklists tailored to your project
+- Deployment automation scripts  
+- Team-specific guidelines and processes
+- Integration testing procedures
+
+### Support and Updates
+
+#### **Getting Help**
+1. **Embedded Rules**: Review Cursor diagnostics and rule violations
+2. **Detailed Guidelines**: Use `@rule-name` to fetch specific standards  
+3. **Task Templates**: Reference `.cursor/commands/mulesoft-development-tasks.mdc`
+4. **Validation Commands**: Use automated checks from task list
+5. **C4E Team**: Consult with MuleSoft Center of Excellence for complex scenarios
+6. **Documentation**: Review Aristocrat MuleSoft Confluence space for latest updates
+
+#### **Contributing Updates**
+1. **Rule Updates**: Propose changes through standard change management process
+2. **Task Templates**: Suggest improvements to development task lists
+3. **Validation Scripts**: Contribute new automated validation commands
+4. **Testing**: Validate updates in development environments before deployment
+5. **Documentation**: Update README and task lists to reflect changes
+6. **Communication**: Share updates with development teams and C4E
+
+---
+
+**Note**: These standards are derived from official Aristocrat MuleSoft governance documents and should be considered authoritative for all MuleSoft development at Aristocrat.

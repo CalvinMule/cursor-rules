@@ -1,0 +1,192 @@
+---
+description: DataWeave scripting best practices including externalization, performance optimization, and coding standards
+globs:
+  - "src/main/resources/dwl/**"
+  - "src/main/mule/**/*.xml"
+  - "**/*.dwl"
+  - "src/main/resources/mappings/**"
+alwaysApply: false
+---
+# MuleSoft DataWeave Best Practices
+
+## Script Externalization
+
+### File Location and Naming
+**MUST** externalize scripts longer than single line to `src/main/resources/dwl/`:
+
+#### Naming Conventions
+- `p-*.dwl`: Scripts that transform the main **payload** (e.g., `p-map-customer-response.dwl`)
+- `v-*.dwl`: Scripts that generate content for a **variable** (e.g., `v-build-soap-headers.dwl`)  
+- `c-*.dwl`: **Common**, reusable functions or modules (e.g., `c-format-timestamps.dwl`)
+
+#### Usage Examples
+```xml
+<!-- Payload transformation -->
+<ee:transform doc:name="Map Customer Response">
+    <ee:message>
+        <ee:set-payload resource="dwl/p-map-customer-response.dwl"/>
+    </ee:message>
+</ee:transform>
+
+<!-- Variable transformation -->
+<ee:transform doc:name="Build SOAP Headers">
+    <ee:variables>
+        <ee:set-variable variableName="soapHeaders"
+            resource="dwl/v-build-soap-headers.dwl" />
+    </ee:variables>
+</ee:transform>
+```
+
+## Defensive Programming
+
+### Null and Missing Data Handling
+**MUST** handle nulls and missing data using `default` keyword:
+```dataweave
+%dw 2.0
+output application/json
+---
+{
+    name: payload.name,
+    email: payload.contact.email default "N/A",
+    phone: payload.contact.phone default "N/A"
+}
+```
+
+### Defensive Rules
+- **MUST** use `default` for potentially missing fields
+- **SHOULD** provide meaningful default values
+- **MUST** prevent `NullPointerException` in transformations
+
+## Reusable Functions
+
+### Local Functions
+**SHOULD** create local functions for repeated logic:
+```dataweave
+%dw 2.0
+output application/json
+
+fun formatName(firstName, lastName) = upper(firstName) ++ " " ++ upper(lastName)
+---
+{
+    fullName: formatName(payload.f_name, payload.l_name)
+}
+```
+
+### Module Functions
+**SHOULD** create importable modules for cross-project functions:
+```dataweave
+// c-string-utils.dwl
+fun leftPad(str, size, padChar) = ...
+```
+
+```dataweave
+%dw 2.0
+import * from dwl::c-string-utils
+output application/json
+---
+{
+    accountId: leftPad(payload.id, 10, "0")
+}
+```
+
+## Reserved Keywords Handling
+
+### Accessing Reserved Keywords
+**MUST** wrap reserved keywords in quotes:
+```dataweave
+// Input: { "id": 123, "type": "Connector" }
+%dw 2.0
+output application/json
+---
+{
+    id: payload.id,
+    // Access input `type` using quotes, rename output
+    assetType: payload."type"
+}
+```
+
+## Output Type Standards
+
+### Correct Output Types
+**MUST** use appropriate output types:
+
+#### JSON Strings (API responses)
+```dataweave
+%dw 2.0
+output application/json
+---
+// For API responses, JSON payloads
+```
+
+#### Java Objects (Headers, variables)
+```dataweave
+%dw 2.0
+output application/java
+---
+// For HTTP headers, query parameters, flow variables
+{
+    "Authorization": "Bearer " ++ vars.token,
+    "X-Correlation-ID": correlationId
+}
+```
+
+## Complex Logic Optimization
+
+### Match Operator Usage
+**SHOULD** use `match` operator instead of long if/else chains:
+
+#### Optimized Pattern
+```dataweave
+%dw 2.0
+output application/json
+
+fun getCategory(code) = code match {
+    case c if c >= 100 and c < 200 -> "CAT-A"
+    case c if c >= 200 and c < 300 -> "CAT-B"
+    case c if c >= 300 and c < 400 -> "CAT-C"
+    else -> "OTHER"
+}
+---
+payload map (item) -> {
+    category: getCategory(item.code)
+}
+```
+
+## DataWeave Structure Standards
+
+### Script Organization
+```dataweave
+%dw 2.0
+// 1. Output declaration
+output application/json
+
+// 2. Import statements
+import * from dwl::common-utils
+
+// 3. Local function definitions
+fun formatDate(date) = date as String { format: "yyyy-MM-dd" }
+
+// 4. Main transformation
+---
+{
+    // Transformation logic here
+}
+```
+
+## Best Practices Summary
+
+### Do's
+1. **MUST** externalize scripts longer than one line
+2. **MUST** use descriptive file naming with prefixes
+3. **MUST** handle null and missing data defensively
+4. **SHOULD** create reusable functions for common logic
+5. **MUST** use appropriate output types
+6. **SHOULD** optimize complex conditional logic
+
+### Don'ts
+- ❌ Inline complex DataWeave scripts
+- ❌ Ignore potential null values
+- ❌ Use long if/else chains in map operations
+- ❌ Use incorrect output types
+- ❌ Use reserved keywords without quotes
+- ❌ Duplicate transformation logic across scripts
